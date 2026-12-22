@@ -50,8 +50,8 @@ input{padding:10px;border-radius:8px;border:1px solid #2ee66b}</style></head><bo
   let conn = null;
   let isHost = false;
 
-  const FLAGS = ['🇲🇦', '🇪🇸', '🇫🇷', '🇧🇷', '🇯🇵', '🇩🇪', '🇬🇧', '🇦🇷'];
-  const NAMES = ['MAR', 'ESP', 'FRA', 'BRA', 'JPN', 'GER', 'ENG', 'ARG'];
+  const FLAGS = ['🇲🇦', '🇹🇷', '🇮🇷', '🇯🇵', '🇬🇭', '🇺🇸', '🇳🇬', '🇧🇷'];
+  const NAMES = ['MAR', 'TUR', 'IRN', 'JPN', 'GHA', 'USA', 'NGA', 'BRA'];
   const PLAYERS = [];
   const TOTAL_PLAYERS = 8;
   const sectorAngle = (Math.PI * 2) / TOTAL_PLAYERS;
@@ -420,7 +420,7 @@ input{padding:10px;border-radius:8px;border:1px solid #2ee66b}</style></head><bo
 
     // HUD
     const alive = PLAYERS.filter(p => p.alive).length;
-    hud.innerHTML = `LEVEL ${level} | ${alive} LEFT`;
+    hud.innerHTML = '';
     
     // Final Duel
     if(alive === 2) {
