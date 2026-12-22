@@ -379,8 +379,7 @@ input{padding:10px;border-radius:8px;border:1px solid #2ee66b}</style></head><bo
     
     // Center Circle
     ctx.beginPath();
-    ctx.arc(cx, cy, R*0.13, 0, Math.PI*2);
-    ctx.stroke();
+    ctx.arc(cx, cy, R*0.22, 0, Math.PI*2); ctx.fillStyle='#054d1e'; ctx.fill(); ctx.lineWidth=3; ctx.strokeStyle='#fff'; ctx.stroke();
 
     // Goals
     PLAYERS.forEach((p, i) => {
@@ -401,7 +400,7 @@ input{padding:10px;border-radius:8px;border:1px solid #2ee66b}</style></head><bo
       ctx.font = '24px Arial';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle='rgba(255,255,255,.92)'; const bw=34,bh=26; ctx.beginPath(); ctx.roundRect(fx-bw/2,fy-bh/2,bw,bh,6); ctx.fill(); ctx.fillStyle='#000'; ctx.fillText(FLAGS[i], fx, fy+1);
+      ctx.fillStyle='rgba(255,255,255,.92)'; const bw=46,bh=36; ctx.beginPath(); ctx.roundRect(fx-bw/2,fy-bh/2,bw,bh,6); ctx.fill(); ctx.fillStyle='#000'; ctx.fillText(FLAGS[i], fx, fy+1);
     });
 
     // moving band (only this moves to block the ball)
