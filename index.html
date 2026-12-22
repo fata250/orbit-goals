@@ -362,6 +362,10 @@ input{padding:10px;border-radius:8px;border:1px solid #2ee66b}</style></head><bo
       return;
     }
 
+    // 3d depth: side wall + shadow under pitch
+    ctx.save(); ctx.translate(cx,cy); ctx.scale(1,0.88); ctx.translate(-cx,-cy);
+    ctx.fillStyle='#042d12'; ctx.beginPath(); ctx.arc(cx,cy+R*0.055,R*1.02,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#063d1a'; ctx.beginPath(); ctx.arc(cx,cy+R*0.03,R*1.02,0,Math.PI*2); ctx.fill();
     // Arena
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, Math.PI*2);
@@ -421,6 +425,7 @@ input{padding:10px;border-radius:8px;border:1px solid #2ee66b}</style></head><bo
     ctx.lineWidth = 4;
     ctx.stroke();
 
+    ctx.restore();
     // HUD
     const alive = PLAYERS.filter(p => p.alive).length;
     hud.innerHTML = '';
