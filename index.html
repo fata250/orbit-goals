@@ -85,7 +85,7 @@ input{padding:10px;border-radius:8px;border:1px solid #2ee66b}</style></head><bo
     canvas.height = window.innerHeight;
     cx = canvas.width / 2;
     cy = canvas.height * 0.50;
-    R = Math.min(canvas.width * 0.40, canvas.height * 0.34);
+    R = Math.min(canvas.width * 0.47, canvas.height * 0.40);
     if(gameState === 'MENU') draw();
   }
 
@@ -399,7 +399,7 @@ input{padding:10px;border-radius:8px;border:1px solid #2ee66b}</style></head><bo
       ctx.font = '24px Arial';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(FLAGS[i], fx, fy);
+      ctx.fillStyle='rgba(255,255,255,.92)'; const bw=34,bh=26; ctx.beginPath(); ctx.roundRect(fx-bw/2,fy-bh/2,bw,bh,6); ctx.fill(); ctx.fillStyle='#000'; ctx.fillText(FLAGS[i], fx, fy+1);
     });
 
     // Ball
