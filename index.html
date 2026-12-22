@@ -84,8 +84,8 @@ input{padding:10px;border-radius:8px;border:1px solid #2ee66b}</style></head><bo
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
     cx = canvas.width / 2;
-    cy = canvas.height * 0.52;
-    R = Math.min(canvas.width, canvas.height) * 0.36;
+    cy = canvas.height * 0.50;
+    R = Math.min(canvas.width * 0.46, canvas.height * 0.40);
     if(gameState === 'MENU') draw();
   }
 
