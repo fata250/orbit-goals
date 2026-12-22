@@ -1,549 +1,469 @@
-<!DOCTYPE html>
-<html>
-<head>
-<style>body{margin:0;overflow:hidden;background:#04060f}#hud{height:100%!important}#roster{height:auto!important;top:auto!important;bottom:0;background:rgba(0,0,0,.45)}#roster span{color:#fff;background:rgba(0,0,0,.5)}#hud{justify-content:flex-start!important}#roster{position:absolute!important;bottom:8px;left:0;width:100%}#hudText{color:#fff;font:bold 16px Arial;text-shadow:0 1px 4px #000}.hidden{display:none!important}#gameCanvas{width:100vw;height:100vh;display:block}#menu,#onlinePanel,#hud,#roster,#banner,#winner{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}#menu,#onlinePanel,#winner{pointer-events:auto;background:rgba(0,0,0,0.7);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:sans-serif}button{padding:10px 20px;margin:5px;font-size:16px;cursor:pointer;background:#007bff;border:none;color:#fff;border-radius:4px}button:hover{background:#0056b3}#hud{display:flex;flex-direction:column;justify-content:space-between;padding:20px;box-sizing:border-box}#roster{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:10px}#roster span{padding:5px 10px;border:1px solid #555;border-radius:4px;font-size:12px}#roster span.eliminated{opacity:0.3;text-decoration:line-through}#banner{display:flex;align-items:center;justify-content:center;font-size:80px;font-weight:bold;color:#ffeb3b;text-shadow:0 0 20px red}#winner{font-size:40px}#onlinePanel input{padding:10px;margin:5px}</style>
-</head>
-<body>
-<canvas id="gameCanvas"></canvas>
-<div id="menu">
-    <div style="font-size:54px">🏆</div><h1 style="color:#ffd700;font-size:44px;margin:4px">WORLD CUP</h1><p>ORBIT GOALS 3D — concede a goal, you are out. Last one standing wins.</p>
-    <button onclick="startGame('solo')">SOLO vs BOTS</button><button onclick="startGame('local')">LOCAL 2 PLAYERS</button>
-    <button onclick="showOnline()">ONLINE MULTIPLAYER</button><p style="font-size:13px;color:#9fd8a8">P1: A/D or drag&nbsp;&nbsp;P2: Arrow keys&nbsp;&nbsp;P pause</p>
-</div>
-<div id="onlinePanel" class="hidden">
-    <h2>ONLINE</h2>
-    <div>Your code: <b id="hostCode">…</b></div>
-    <input id="joinCode" placeholder="Join Code">
-    <button onclick="hostGame()">HOST</button>
-    <button onclick="joinGame()">JOIN</button>
-    <button onclick="showMenu()">BACK</button>
-</div>
-<div id="hud" class="hidden">
-    <div id="hudText">LEVEL 1 | ALIVE: 8</div>
-    <div id="roster"></div>
-</div>
-<div id="banner" class="hidden">GOAL!</div>
-<div id="winner" class="hidden"><div id="winnerText"></div><button onclick="playAgain()">PLAY AGAIN</button><button onclick="showMenu()">MENU</button></div>
-
-<script src="three.min.js"></script>
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ORBIT GOALS</title>
+<style>body{margin:0;overflow:hidden;background:#04060f;font-family:Arial}#gameCanvas{position:fixed;inset:0}.hidden{display:none!important}
+#menu,#winner{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(4,6,15,.82);color:#fff;text-align:center;z-index:5}
+#menu h1{color:#ffd700;font-size:42px;margin:6px}#menu button,#winner button{width:260px;padding:14px;margin:7px;font-size:17px;font-weight:bold;color:#fff;background:#063d1e;border:2px solid #2ee66b;border-radius:12px;cursor:pointer}
+#onlinePanel{margin-top:10px}#hostCode{color:#ffd700;font-weight:bold;word-break:break-all;max-width:300px}
+#hud{position:fixed;top:8px;left:12px;color:#fff;font-weight:bold;z-index:3;text-shadow:0 1px 4px #000}
+#roster{position:fixed;bottom:10px;left:0;width:100%;display:flex;justify-content:center;gap:12px;color:#fff;font-size:13px;z-index:3;flex-wrap:wrap}
+#roster .eliminated{opacity:.35;text-decoration:line-through}
+#banner{position:fixed;top:42%;left:0;width:100%;padding:18px 0;background:rgba(3,40,18,.92);color:#fff;font-size:34px;font-weight:bold;text-align:center;z-index:4;display:none}
+input{padding:10px;border-radius:8px;border:1px solid #2ee66b}</style></head><body>
+<canvas id="gameCanvas"></canvas><div id="hud"></div><div id="roster"></div><div id="banner"></div>
+<div id="menu"><div style="font-size:54px">🏆</div><h1>WORLD CUP</h1><p>ORBIT GOALS — concede a goal, you are out.<br>Last one standing wins.</p>
+<button onclick="startGame('solo')">SOLO vs BOTS</button><button onclick="startGame('local')">LOCAL 2 PLAYERS</button><button onclick="showOnline()">ONLINE MULTIPLAYER</button>
+<div id="onlinePanel" class="hidden"><div>Your code: <span id="hostCode">…</span></div><input id="joinCode" placeholder="Enter friend code"><button onclick="joinGame()">JOIN</button></div>
+<p style="color:#9fd8a8;font-size:13px">P1: A/D or drag&nbsp;&nbsp;P2: Arrow keys&nbsp;&nbsp;P pause&nbsp;&nbsp;M mute</p></div>
+<div id="winner" class="hidden"><h1 id="winnerText"></h1><button onclick="playAgain()">PLAY AGAIN</button><button onclick="showMenu()">MENU</button></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
+(function() {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const menu = document.getElementById('menu');
+  const onlinePanel = document.getElementById('onlinePanel');
+  const hud = document.getElementById('hud');
+  const roster = document.getElementById('roster');
+  const banner = document.getElementById('banner');
+  const winner = document.getElementById('winner');
+  const winnerText = document.getElementById('winnerText');
+  const hostCode = document.getElementById('hostCode');
+  const joinCode = document.getElementById('joinCode');
+  const playAgainBtn = document.querySelector('#winner .playAgain');
 
-window.startGame = startGame;
-window.showOnline = showOnline;
-window.joinGame = joinGame;
-window.playAgain = playAgain;
-window.showMenu = showMenu;
+  let cx, cy, R;
+  let gameState = 'MENU';
+  let mode = 'solo';
+  let level = 1;
+  let lastTime = 0;
+  let freezeTime = 0;
+  let goalTime = 0;
+  let paddleHalfTime = 0;
+  let goalHalfTime = 0;
+  let speedMult = 1;
+  let ballSpeed = 0;
+  let lastTouch = -1;
+  let winnerTextStr = '';
+  let stars = [];
+  let powerups = [];
+  let lastPowerupSpawn = 0;
+  let peer = null;
+  let conn = null;
+  let isHost = false;
 
-const canvas = document.getElementById('gameCanvas');
-const rosterEl = document.getElementById('roster');
-const hudText = document.getElementById('hudText');
-const bannerEl = document.getElementById('banner');
-const winnerEl = document.getElementById('winner');
+  const FLAGS = ['🇲🇦', '🇪🇸', '🇫🇷', '🇧🇷', '🇯🇵', '🇩🇪', '🇬🇧', '🇦🇷'];
+  const NAMES = ['MAR', 'ESP', 'FRA', 'BRA', 'JPN', 'GER', 'ENG', 'ARG'];
+  const PLAYERS = [];
+  const TOTAL_PLAYERS = 8;
+  const sectorAngle = (Math.PI * 2) / TOTAL_PLAYERS;
 
-const TEAMS = ['MAR', 'ESP', 'FRA', 'BRA', 'JPN', 'GER', 'ENG', 'ARG'];
-const COLORS = [0x006c35, 0xffce00, 0x0033a0, 0x877214, 0xffffff, 0x000000, 0x0000ff, 0x75aadb];
-const EMOJIS = ['🇲🇦','🇪🇸','🇫🇷','🇧🇷','🇯🇵','🇩🇪','🏴󠁧󠁢󠁥󠁮󠁧󠁿','🇦🇷'];
+  const ball = { x: 0, y: 0, vx: 0, vy: 0, trail: [] };
+  const keys = {};
 
-let scene, camera, renderer, arena, ball, trailLine;
-let paddles = [];
-let nets = [];
-let flags = [];
-let powerups = [];
-let stars;
-let peer, conn;
-let isHost = false;
-let isOnline = false;
-let gameState = 'MENU';
-let paused = false;
-let freezeTime = 0;
-let level = 1;
-let aliveCount = 8;
-let ballSpeed = 16;
-let ballVel = new THREE.Vector3();
-let ballRot = new THREE.Vector3();
-let lastTime = 0;
+  function init() {
+    resize();
+    window.addEventListener('resize', resize);
+    document.addEventListener('keydown', e => { keys[e.code] = true; if(e.code==='KeyP') togglePause(); if(e.code==='KeyM') toggleMute(); });
+    document.addEventListener('keyup', e => keys[e.code] = false);
+    canvas.addEventListener('mousemove', handleMouse);
+    canvas.addEventListener('touchmove', handleTouch, {passive: false});
+    playAgainBtn?.addEventListener('click', () => { winner.classList.add('hidden'); showMenu(); });
+    menu.querySelector('.startSolo')?.addEventListener('click', () => startGame('solo'));
+    menu.querySelector('.startLocal')?.addEventListener('click', () => startGame('local'));
+    menu.querySelector('.showOnline')?.addEventListener('click', () => { onlinePanel.classList.remove('hidden'); menu.classList.add('hidden'); });
+    document.querySelector('#onlinePanel .host')?.addEventListener('click', startHost);
+    document.querySelector('#onlinePanel .join')?.addEventListener('click', startJoin);
+    menu.querySelector('.back')?.addEventListener('click', () => { onlinePanel.classList.add('hidden'); menu.classList.remove('hidden'); });
+    document.querySelector('#onlinePanel .joinGame')?.addEventListener('click', () => { document.querySelector('#onlinePanel .joinGame').click(); });
 
-const ARENA_RADIUS = 10;
-const PADDLE_HALF = 0.13;
-const GOAL_HALF = 0.27;
-const OFFSET_CLAMP = 0.14;
-const BOT_SKILL = 0.5;
+    for(let i=0; i<TOTAL_PLAYERS; i++) PLAYERS.push({ id: i, alive: true, angle: (Math.PI/2) + i*sectorAngle, skill: 0.35 + Math.random()*0.3, shield: false, wide: false, paddleLen: 0.25, color: '#fff' });
+    for(let i=0; i<50; i++) stars.push({x: Math.random()*canvas.width, y: Math.random()*canvas.height, s: Math.random()*2, v: Math.random()*0.5+0.1});
+    requestAnimationFrame(loop);
+  }
 
-function init() {
-    scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x111111, 0.02);
-    
-    camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 100);
-    camera.position.set(0, 27, 23);
-    camera.lookAt(0, 0, 0);
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    cx = canvas.width / 2;
+    cy = canvas.height * 0.52;
+    R = Math.min(canvas.width, canvas.height) * 0.36;
+    if(gameState === 'MENU') draw();
+  }
 
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.shadowMap.enabled = true;
-
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.6);
-    scene.add(hemiLight);
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-    dirLight.position.set(10, 20, 10);
-    dirLight.castShadow = true;
-    scene.add(dirLight);
-
-    createArena();
-    createBall();
-    createStars();
-    createRoster();
-
-    window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth/window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'p' || e.key === 'P') paused = !paused;
-    });
-    
-    document.addEventListener('mousemove', onMouseMove);
-    document.addEventListener('touchmove', onTouchMove, {passive: false});
-
-    animate();
-}
-
-function createGoal(angle, color) {
-    const group = new THREE.Group();
-    const w = 4.6, h = 1.9, d = 1.3, r = 0.11;
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const netMat = new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.4, transparent: true, depthWrite: false });
-    [-w/2, w/2].forEach(x => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), mat);
-        post.position.set(x, h/2, 0); group.add(post);
-        const backPost = new THREE.Mesh(new THREE.CylinderGeometry(r*0.7, r*0.7, h, 8), mat);
-        backPost.position.set(x, h/2, -d); group.add(backPost);
-        const topRail = new THREE.Mesh(new THREE.CylinderGeometry(r*0.7, r*0.7, d, 8).rotateX(Math.PI/2), mat);
-        topRail.position.set(x, h, -d/2); group.add(topRail);
-    });
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 12).rotateZ(Math.PI/2), mat);
-    bar.position.set(0, h, 0); group.add(bar);
-    const backBar = new THREE.Mesh(new THREE.CylinderGeometry(r*0.7, r*0.7, w, 8).rotateZ(Math.PI/2), mat);
-    backBar.position.set(0, h, -d); group.add(backBar);
-    const lines = [];
-    for (let i = 0; i <= 12; i++) { const x = -w/2 + i*w/12; lines.push(x,0,-d, x,h,-d); lines.push(x,h,0, x,h,-d); }
-    for (let j = 0; j <= 6; j++) { const y = j*h/6; lines.push(-w/2,y,-d, w/2,y,-d); }
-    for (let k = 0; k <= 4; k++) { const z = -k*d/4; lines.push(-w/2,h,z, w/2,h,z); lines.push(-w/2,0,z, -w/2,h,z); lines.push(w/2,0,z, w/2,h,z); }
-    const netGeo = new THREE.BufferGeometry();
-    netGeo.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
-    const net = new THREE.LineSegments(netGeo, netMat);
-    net.renderOrder = 1;
-    group.add(net);
-    group.position.set(Math.cos(angle)*ARENA_RADIUS, 0.35, Math.sin(angle)*ARENA_RADIUS);
-    group.rotation.y = -angle - Math.PI/2;
-    return group;
-}
-
-function createArena() {
-    arena = new THREE.Group();
-    
-    // Pitch
-    const pitchGeo = new THREE.CylinderGeometry(ARENA_RADIUS, ARENA_RADIUS, 0.7, 64);
-    const pitchMat = new THREE.MeshStandardMaterial({ color: 0x2d6e32, roughness: 0.8 });
-    const pitch = new THREE.Mesh(pitchGeo, pitchMat);
-    pitch.receiveShadow = true;
-    arena.add(pitch);
-    const topCanvas=document.createElement('canvas'); topCanvas.width=topCanvas.height=1024;
-    const tc=topCanvas.getContext('2d');
-    for(let i=0;i<12;i++){ tc.fillStyle=i%2?'#0a7a2e':'#0e9a3a'; tc.fillRect(i*1024/12,0,1024/12,1024); }
-    tc.strokeStyle='rgba(255,255,255,.9)'; tc.lineWidth=6;
-    tc.beginPath(); tc.arc(512,512,150,0,Math.PI*2); tc.stroke();
-    tc.beginPath(); tc.moveTo(0,512); tc.lineTo(1024,512); tc.stroke();
-    tc.fillStyle='#fff'; tc.beginPath(); tc.arc(512,512,12,0,Math.PI*2); tc.fill();
-    const topTex=new THREE.CanvasTexture(topCanvas);
-    const topDisc=new THREE.Mesh(new THREE.CircleGeometry(ARENA_RADIUS,64), new THREE.MeshStandardMaterial({map:topTex,roughness:.85}));
-    topDisc.rotation.x=-Math.PI/2; topDisc.position.y=0.36; topDisc.receiveShadow=true; arena.add(topDisc);
-
-    // Texture for stripes
-    const stripeCanvas = document.createElement('canvas');
-    stripeCanvas.width = 128; stripeCanvas.height = 128;
-    const ctx = stripeCanvas.getContext('2d');
-    ctx.fillStyle = '#2d6e32'; ctx.fillRect(0,0,128,128);
-    ctx.fillStyle = '#357a3a'; ctx.fillRect(0,0,64,128);
-    const stripeTex = new THREE.CanvasTexture(stripeCanvas);
-    stripeTex.wrapS = THREE.RepeatWrapping; stripeTex.wrapT = THREE.RepeatWrapping;
-    stripeTex.repeat.set(1, 4);
-    pitch.material.map = stripeTex;
-    pitch.material.needsUpdate = true;
-
-    // Rim
-    const rimGeo = new THREE.TorusGeometry(ARENA_RADIUS, 0.5, 16, 64);
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.5 });
-    const rim = new THREE.Mesh(rimGeo, rimMat);
-    rim.rotation.x = Math.PI/2;
-    rim.receiveShadow = true;
-    arena.add(rim);
-
-    // Goals & Flags
-    for (let i = 0; i < 8; i++) {
-        const angle = (Math.PI/2) + i * (Math.PI/4);
-        const cx = Math.cos(angle) * ARENA_RADIUS;
-        const cz = Math.sin(angle) * ARENA_RADIUS;
-
-        const net = createGoal(angle, COLORS[i]);
-        arena.add(net);
-        nets.push({ mesh: net, angle: angle });
-
-        // Flag
-        const flagCanvas = document.createElement('canvas');
-        flagCanvas.width = 64; flagCanvas.height = 64;
-        const fctx = flagCanvas.getContext('2d');
-        fctx.font = '40px Arial'; fctx.textAlign = 'center'; fctx.textBaseline = 'middle';
-        fctx.fillText(EMOJIS[i], 32, 32);
-        const flagTex = new THREE.CanvasTexture(flagCanvas);
-        const flagMat = new THREE.SpriteMaterial({ map: flagTex });
-        const flag = new THREE.Sprite(flagMat);
-        flag.position.set(cx, 3.5, cz);
-        flag.scale.set(1, 1, 1);
-        arena.add(flag);
-        flags.push(flag);
-
-        // Paddle
-        const paddleGeo = new THREE.BoxGeometry(0.35, 0.9, 2.6);
-        const paddleMat = new THREE.MeshStandardMaterial({ color: COLORS[i], emissive: COLORS[i], emissiveIntensity: 0.5 });
-        const paddle = new THREE.Mesh(paddleGeo, paddleMat);
-        paddle.position.set(cx, 0.5, cz);
-        paddle.castShadow = true;
-        arena.add(paddle);
-        paddles.push({ mesh: paddle, angle: angle, team: i, skill: BOT_SKILL + (Math.random() * 0.3 - 0.15) });
-    }
-
-    scene.add(arena);
-}
-
-function createBall() {
-    const ballGeo = new THREE.SphereGeometry(0.4, 32, 32);
-    const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
-    ball = new THREE.Mesh(ballGeo, ballMat);
-    ball.castShadow = true; ball.renderOrder = 5;
-    scene.add(ball);
-
-    // Trail
-    const trailGeo = new THREE.BufferGeometry();
-    const positions = new Float32Array(50 * 3);
-    trailGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const trailMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 });
-    trailLine = new THREE.Line(trailGeo, trailMat);
-    scene.add(trailLine);
-}
-
-function createStars() {
-    const starGeo = new THREE.BufferGeometry();
-    const count = 1000;
-    const pos = new Float32Array(count * 3);
-    for(let i=0; i<count*3; i++) pos[i] = (Math.random() - 0.5) * 100;
-    starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const starMat = new THREE.PointsMaterial({color: 0xffffff, size: 0.1});
-    stars = new THREE.Points(starGeo, starMat);
-    scene.add(stars);
-}
-
-function createRoster() {
-    rosterEl.innerHTML = TEAMS.map((t, i) => `<span id="roster-${i}">${t}</span>`).join('');
-}
-
-function resetBall() {
-    ball.position.set(0, 0.4, 0);
-    ballVel.set(0, 0, 0);
-    ballRot.set(0, 0, 0);
-    const angle = Math.random() * Math.PI * 2;
-    ballSpeed = 16 * Math.pow(1.18, level - 1);
-    ballVel.set(Math.cos(angle) * ballSpeed, 0, Math.sin(angle) * ballSpeed);
-    freezeTime = 0.6;
-}
-
-function startGame(mode) {
-    document.getElementById('menu').classList.add('hidden');
-    document.getElementById('onlinePanel').classList.add('hidden');
-    document.getElementById('hud').classList.remove('hidden');
-    document.getElementById('winner').classList.add('hidden');
-    bannerEl.classList.add('hidden');
-
+  function startGame(m) {
+    mode = m;
     gameState = 'PLAYING';
-    paused = false;
     level = 1;
-    aliveCount = 8;
-    ballSpeed = 16;
-    isOnline = mode === 'online';
-    
-    // Reset paddles
-    paddles.forEach((p, i) => {
-        p.mesh.position.set(Math.cos(p.angle) * ARENA_RADIUS, 0.5, Math.sin(p.angle) * ARENA_RADIUS);
-        p.mesh.rotation.y = -p.angle;
-        p.eliminated = false;
-        document.getElementById(`roster-${i}`).classList.remove('eliminated');
-    });
+    speedMult = 1;
+    menu.classList.add('hidden');
+    onlinePanel.classList.add('hidden');
+    hud.classList.remove('hidden');
+    roster.classList.remove('hidden');
+    banner.classList.add('hidden');
+    winner.classList.add('hidden');
 
-    createPowerups();
-    resetBall();
-    updateHUD();
-}
-
-function showOnline() {
-    document.getElementById('menu').classList.add('hidden');
-    document.getElementById('onlinePanel').classList.remove('hidden');
-}
-
-function hostGame() {
-    const code = document.getElementById('hostCode').value || Math.random().toString(36).substr(2, 5);
-    peer = new Peer(code);
-    peer.on('open', (id) => {
-        conn = peer.connect('guest'); // Simplified logic
-        conn.on('data', (data) => {
-            if(data.type === 'input') handleGuestInput(data);
-        });
-    });
-    startGame('online');
-}
-
-function joinGame() {
-    const code = document.getElementById('joinCode').value;
-    peer = new Peer();
-    peer.on('open', (id) => {
-        conn = peer.connect(code);
-        conn.on('open', () => {
-            conn.send({ type: 'join' });
-        });
-        conn.on('data', (data) => {
-            if(data.type === 'state') {
-                // Remote state sync (simplified)
-                ball.position.copy(data.pos);
-                ball.rotation.copy(data.rot);
-            }
-        });
-    });
-    startGame('online');
-}
-
-function handleGuestInput(data) {
-    // Guest sends paddle offset relative to arena
-    // Host calculates absolute position
-    // Implementation simplified for brevity
-}
-
-function createPowerups() {
-    // Clear old
-    powerups.forEach(p => scene.remove(p.mesh));
+    PLAYERS.forEach(p => { p.alive = true; p.shield = false; p.wide = false; p.paddleLen = 0.25; });
     powerups = [];
-    // Spawn 2
-    for(let i=0; i<2; i++) {
-        const geo = new THREE.SphereGeometry(0.3);
-        const mat = new THREE.MeshBasicMaterial({color: 0xff00ff});
-        const mesh = new THREE.Mesh(geo, mat);
-        const angle = Math.random() * Math.PI * 2;
-        const r = ARENA_RADIUS * 0.5;
-        mesh.position.set(Math.cos(angle)*r, 0.3, Math.sin(angle)*r);
-        scene.add(mesh);
-        powerups.push({ mesh, type: 'shield' });
-    }
-}
+    lastPowerupSpawn = Date.now();
+    resetBall();
+    updateRoster();
+  }
 
-function onMouseMove(e) {
-    if (gameState !== 'PLAYING' || paused) return;
-    // Solo control logic
-    if (aliveCount > 1) {
-        const x = (e.clientX / window.innerWidth) * 2 - 1;
-        const y = -(e.clientY / window.innerHeight) * 2 + 1;
-        // Map to angle
-        const angle = Math.atan2(x, y); // Simplified mapping
-        // Update paddle 0 (Morocco) or nearest?
-        // Let's assume solo controls the paddle closest to mouse projection
-        // For simplicity, solo controls the paddle at PI/2 (Front) or follows mouse angle
-        const targetPaddle = paddles[0]; // Front
-        targetPaddle.angle = Math.atan2(x, y);
-        updatePaddlePos(targetPaddle);
-    }
-}
-
-function onTouchMove(e) {
-    if (e.touches.length > 0) onMouseMove(e.touches[0]);
-}
-
-function updatePaddlePos(p) {
-    if(p.eliminated) return;
-    p.mesh.position.set(Math.cos(p.angle) * ARENA_RADIUS, 0.5, Math.sin(p.angle) * ARENA_RADIUS);
-    p.mesh.rotation.y = -p.angle;
-}
-
-function updateHUD() {
-    hudText.innerText = `LEVEL ${level} | ALIVE: ${aliveCount}`;
-    rosterEl.innerHTML = TEAMS.map((t, i) => {
-        const span = document.getElementById(`roster-${i}`);
-        if (paddles[i].eliminated) span.classList.add('eliminated');
-        return span.outerHTML;
-    }).join('');
-}
-
-function checkGoal() {
-    const dist = ball.position.length();
-    if (dist >= ARENA_RADIUS - 0.5) {
-        // Check which sector
-        const angle = Math.atan2(ball.position.z, ball.position.x);
-        let normAngle = angle;
-        if (normAngle < 0) normAngle += Math.PI * 2;
-        
-        // Sector centers: PI/2, 3PI/4, PI, 5PI/4, 3PI/2, 7PI/4, 0, PI/4
-        const sectors = [Math.PI/2, 3*Math.PI/4, Math.PI, 5*Math.PI/4, 3*Math.PI/2, 7*Math.PI/4, 0, Math.PI/4];
-        
-        let goalIndex = -1;
-        sectors.forEach((s, i) => {
-            if (Math.abs(normAngle - s) < GOAL_HALF) goalIndex = i;
-        });
-
-        if (goalIndex !== -1) {
-            // Goal scored by the team whose sector is NOT the goal
-            // Actually, if ball enters sector X, it means it came from sector X-1
-            // Let's simplify: Goal scored by the team whose paddle is at angle - PI/2 relative to goal
-            // Or simply: The team defending that sector is the one who conceded.
-            // Sector i defends against angle i.
-            // Ball angle is normAngle.
-            // If normAngle is in sector i, it means it passed sector i-1.
-            // Let's just check the paddle closest to the ball's angle.
-            
-            const scorerIndex = (goalIndex + 4) % 8; // Opposite side
-            const defenderIndex = goalIndex;
-            
-            // Eliminate defender
-            if (!paddles[defenderIndex].eliminated) {
-                paddles[defenderIndex].eliminated = true;
-                aliveCount--;
-                level++;
-                bannerEl.classList.remove('hidden');
-                bannerEl.innerText = `${TEAMS[defenderIndex]} ELIMINATED`;
-                setTimeout(() => bannerEl.classList.add('hidden'), 1500);
-                
-                if (aliveCount === 1) {
-                    winnerEl.classList.remove('hidden');
-                    winnerEl.innerText = `${TEAMS[scorerIndex]} WINS!`;
-                    gameState = 'GAMEOVER';
-                }
-            }
-            
-            resetBall();
-            updateHUD();
-        }
-    }
-}
-
-function updatePhysics(dt) {
-    if (freezeTime > 0) {
-        freezeTime -= dt;
-        return;
-    }
-
-    // Move Ball
-    ball.position.addScaledVector(ballVel, dt);
-    
-    // Rotation
-    const speed = ballVel.length();
-    if (speed > 0.1) {
-        const axis = new THREE.Vector3(-ballVel.z, 0, ballVel.x).normalize();
-        ballRot.addScaledVector(axis, speed * dt);
-        ball.quaternion.setFromEuler(ballRot);
-    }
-
-    // Wall Collision
-    if (ball.position.length() > ARENA_RADIUS - 0.4) {
-        const normal = ball.position.clone().normalize().negate();
-        ballVel.reflect(normal);
-        ball.position.addScaledVector(normal, 0.1); // Push out
-    }
-
-    // Paddle Collision
-    paddles.forEach(p => {
-        if (p.eliminated) return;
-        const dist = ball.position.distanceTo(p.mesh.position);
-        if (dist < 0.8) {
-            const normal = ball.position.clone().sub(p.mesh.position).normalize();
-            ballVel.reflect(normal);
-            ballVel.multiplyScalar(1.05); // Speed up
-            ball.position.addScaledVector(normal, 0.2);
-        }
-    });
-
-    // Powerup Collision
-    powerups.forEach((pu, i) => {
-        if (ball.position.distanceTo(pu.mesh.position) < 0.7) {
-            // Simple effect
-            ballSpeed *= 1.2;
-            scene.remove(pu.mesh);
-            powerups.splice(i, 1);
-        }
-    });
-
-    // AI Logic
-    paddles.forEach(p => {
-        if (p.eliminated) return;
-        const ballAngle = Math.atan2(ball.position.z, ball.position.x);
-        let diff = ballAngle - p.angle;
-        // Normalize diff
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-
-        // Clamp movement
-        const moveAmt = Math.sign(diff) * Math.min(Math.abs(diff), p.skill * dt);
-        p.angle += moveAmt;
-        updatePaddlePos(p);
-    });
-
-    // Trail Update
-    const positions = trailLine.geometry.attributes.position.array;
-    for (let i = 49; i > 0; i--) {
-        positions[i * 3] = positions[(i - 1) * 3];
-        positions[i * 3 + 1] = positions[(i - 1) * 3 + 1];
-        positions[i * 3 + 2] = positions[(i - 1) * 3 + 2];
-    }
-    positions[0] = ball.position.x;
-    positions[1] = ball.position.y;
-    positions[2] = ball.position.z;
-    trailLine.geometry.attributes.position.needsUpdate = true;
-
-    checkGoal();
-}
-
-function animate(time) {
-    requestAnimationFrame(animate);
-    const dt = (time - lastTime) / 1000 || 0.016;
-    lastTime = time;
-
-    if (gameState === 'PLAYING' && !paused) {
-        updatePhysics(dt);
-        
-        // Arena Rotation
-        arena.rotation.y += 0.002;
-        
-        // Camera Sway
-        camera.position.x = Math.sin(time * 0.001) * 0.5;
-        camera.lookAt(0, 0, 0);
-
-        // Online Sync (Host sends state)
-        if (isHost && conn && conn.open) {
-            conn.send({ type: 'state', pos: ball.position, rot: ball.rotation });
-        }
-    }
-
-    renderer.render(scene, camera);
-}
-
-function playAgain() {
-    startGame(isOnline ? 'online' : 'solo');
-}
-
-function showMenu() {
+  function showMenu() {
     gameState = 'MENU';
-    document.getElementById('menu').classList.remove('hidden');
-    document.getElementById('onlinePanel').classList.add('hidden');
-    document.getElementById('hud').classList.add('hidden');
-    document.getElementById('winner').classList.add('hidden');
-}
+    menu.classList.remove('hidden');
+    hud.classList.add('hidden');
+    roster.classList.add('hidden');
+    winner.classList.add('hidden');
+    if(peer) { peer.destroy(); peer=null; conn=null; }
+  }
 
-init();
-</script>
-</body>
-</html>
+  function startHost() {
+    isHost = true;
+    if(typeof Peer === 'undefined') { alert('PeerJS not loaded'); return; }
+    peer = new Peer();
+    peer.on('open', id => { hostCode.innerText = id; });
+    peer.on('connection', c => { conn = c; conn.on('data', handleRemoteInput); conn.on('open',()=>{menu.classList.add('hidden');onlinePanel.classList.add('hidden');startGame('online');}); conn.on('close', () => { conn = null; }); });
+    hostCode.innerText='creating...';
+  }
+
+  function startJoin() {
+    isHost = false;
+    if(typeof Peer === 'undefined') { alert('PeerJS not loaded'); return; }
+    peer = new Peer();
+    peer.on('open', id => { joinCode.innerText = id; });
+    peer.on('connection', c => { conn = c; conn.on('data', handleRemoteInput); conn.on('close', () => { conn = null; }); });
+    document.querySelector('#onlinePanel .joinGame').onclick = () => {
+      if(!joinCode.innerText) return;
+      conn = peer.connect(joinCode.innerText);
+      conn.on('open', () => { menu.classList.add('hidden'); onlinePanel.classList.add('hidden'); startGame('online'); });
+      conn.on('data', handleRemoteInput);
+    };
+  }
+
+  function handleRemoteInput(d) {
+    if(gameState !== 'PLAYING') return;
+    if(d.type === 'move') {
+      if(mode === 'local' || (mode === 'online' && !isHost)) {
+        const p = PLAYERS[d.id];
+        if(p) p.angle = d.angle;
+      }
+    }
+  }
+
+  function handleMouse(e) {
+    if(gameState !== 'PLAYING') return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left - cx;
+    const my = e.clientY - rect.top - cy;
+    const angle = Math.atan2(my, mx);
+    if(mode === 'solo') {
+      PLAYERS[0].angle = angle;
+    }
+  }
+
+  function handleTouch(e) {
+    e.preventDefault();
+    if(gameState !== 'PLAYING') return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.touches[0].clientX - rect.left - cx;
+    const my = e.touches[0].clientY - rect.top - cy;
+    const angle = Math.atan2(my, mx);
+    if(mode === 'solo') PLAYERS[0].angle = angle;
+  }
+
+  function togglePause() {
+    if(gameState === 'PLAYING') gameState = 'PAUSED';
+    else if(gameState === 'PAUSED') gameState = 'PLAYING';
+  }
+
+  function toggleMute() {
+    // Placeholder for mute logic
+  }
+
+  function resetBall() {
+    ball.x = cx;
+    ball.y = cy;
+    ball.trail = [];
+    const angle = Math.random() * Math.PI * 2;
+    ballSpeed = R * 2.0 * speedMult;
+    ball.vx = Math.cos(angle) * ballSpeed;
+    ball.vy = Math.sin(angle) * ballSpeed;
+    lastTouch = -1;
+  }
+
+  function spawnPowerup() {
+    if(powerups.length >= 3) return;
+    const angle = Math.random() * Math.PI * 2;
+    const dist = R * 0.5;
+    powerups.push({ x: cx + Math.cos(angle)*dist, y: cy + Math.sin(angle)*dist, type: Math.floor(Math.random()*3), life: 8000 });
+  }
+
+  function update(dt) {
+    if(gameState !== 'PLAYING') return;
+    const now = Date.now();
+    if(now < freezeTime) return;
+    if(now < paddleHalfTime) return;
+    if(now < goalHalfTime) return;
+
+    if(now - lastPowerupSpawn > 8000) spawnPowerup();
+
+    // Powerup logic
+    for(let i=powerups.length-1; i>=0; i--) {
+      const p = powerups[i];
+      p.life -= dt;
+      const dx = ball.x - p.x;
+      const dy = ball.y - p.y;
+      if(Math.sqrt(dx*dx + dy*dy) < 20) {
+        const owner = PLAYERS[lastTouch];
+        if(owner) {
+          if(p.type === 0) owner.shield = true;
+          if(p.type === 1) owner.paddleLen = 0.4;
+          if(p.type === 2) speedMult = 0.5;
+        }
+        powerups.splice(i, 1);
+      }
+    }
+
+    // Player Input
+    const humanSpd = 0.028;
+    if(keys['KeyA']) PLAYERS[0].angle -= humanSpd;
+    if(keys['KeyD']) PLAYERS[0].angle += humanSpd;
+    if(mode === 'local') {
+      if(keys['ArrowLeft']) PLAYERS[1].angle -= humanSpd;
+      if(keys['ArrowRight']) PLAYERS[1].angle += humanSpd;
+    }
+    // AI bots track ball within their sector
+    const ballAngle = Math.atan2(ball.y-cy, ball.x-cx);
+    const outward = (ball.x-cx)*ball.vx + (ball.y-cy)*ball.vy > 0;
+    PLAYERS.forEach((p, i) => {
+      if(!p.alive) return;
+      const center = Math.PI/2 + i*sectorAngle;
+      if(i === 0 || (i === 1 && (mode === 'local' || mode === 'online'))) {
+        let d = p.angle - center; while(d>Math.PI)d-=Math.PI*2; while(d<-Math.PI)d+=Math.PI*2;
+        p.angle = center + Math.max(-0.14, Math.min(0.14, d));
+        return;
+      }
+      let diff = ballAngle - center; while(diff>Math.PI)diff-=Math.PI*2; while(diff<-Math.PI)diff+=Math.PI*2;
+      const target = center + ((outward && Math.abs(diff) < 0.75) ? Math.max(-0.14, Math.min(0.14, diff + Math.sin(Date.now()/650+i*2.1)*0.04)) : 0);
+      let move = target - p.angle; while(move>Math.PI)move-=Math.PI*2; while(move<-Math.PI)move+=Math.PI*2;
+      const maxMove = p.skill * dt/1000;
+      p.angle += Math.max(-maxMove, Math.min(maxMove, move));
+    });
+
+    // Ball Physics
+    ball.x += ball.vx * dt / 1000;
+    ball.y += ball.vy * dt / 1000;
+    
+    // Trail
+    ball.trail.push({x: ball.x, y: ball.y});
+    if(ball.trail.length > 10) ball.trail.shift();
+
+    const dist = Math.sqrt((ball.x-cx)**2 + (ball.y-cy)**2);
+    const angle = Math.atan2(ball.y-cy, ball.x-cx);
+
+    if(dist >= R * 0.93) {
+      let rel = (angle - Math.PI/2) % (Math.PI*2); if(rel<0) rel += Math.PI*2;
+      const sector = Math.round(rel / sectorAngle) % 8;
+      const p = PLAYERS[sector];
+      const center = Math.PI/2 + sector*sectorAngle;
+      let dGoal = angle - center; while(dGoal>Math.PI)dGoal-=Math.PI*2; while(dGoal<-Math.PI)dGoal+=Math.PI*2;
+      let dPad = angle - p.angle; while(dPad>Math.PI)dPad-=Math.PI*2; while(dPad<-Math.PI)dPad+=Math.PI*2;
+      const covered = Math.abs(dPad) <= p.paddleLen/2;
+      const reflect = () => {
+        const nx = Math.cos(angle), ny = Math.sin(angle);
+        const dot = ball.vx*nx + ball.vy*ny;
+        ball.vx -= 2*dot*nx; ball.vy -= 2*dot*ny;
+        const sp = R * 2.0 * speedMult, m = Math.hypot(ball.vx,ball.vy) || 1;
+        ball.vx = ball.vx/m*sp; ball.vy = ball.vy/m*sp;
+        ball.x = cx + nx*R*0.92; ball.y = cy + ny*R*0.92;
+      };
+      if(p.alive && Math.abs(dGoal) < 0.27 && !covered) {
+        if(p.shield) { p.shield=false; banner.innerText='SHIELD BLOCK! '+FLAGS[sector]; banner.classList.remove('hidden'); setTimeout(()=>banner.classList.add('hidden'),1400); reflect(); }
+        else handleGoal(sector);
+      } else {
+        reflect();
+        if(covered && p.alive) {
+          lastTouch = sector;
+          const spin = dPad*1.1, cs=Math.cos(spin), sn=Math.sin(spin), vx=ball.vx, vy=ball.vy;
+          ball.vx = vx*cs - vy*sn; ball.vy = vx*sn + vy*cs;
+        }
+      }
+    }
+  }
+
+  function handleGoal(victimIdx) {
+    const p = PLAYERS[victimIdx];
+    if(!p || !p.alive) return;
+    p.alive = false; p.shield = false; p.wide = false;
+    level++;
+    speedMult = 1 + 0.18 * (level - 1);
+    banner.innerText = '⚽ GOAL! ' + FLAGS[victimIdx] + ' ' + NAMES[victimIdx] + ' OUT';
+    banner.classList.remove('hidden');
+    setTimeout(()=>banner.classList.add('hidden'), 1800);
+    updateRoster();
+    if(!checkWin()) { freezeTime = Date.now() + 600; setTimeout(resetBall, 600); }
+  }
+
+  function checkWin() {
+    const alive = PLAYERS.filter(p => p.alive).length;
+    if(alive <= 1) {
+      gameState = 'GAMEOVER';
+      const winner = PLAYERS.find(p => p.alive);
+      winnerTextStr = winner ? `${FLAGS[winner.id]} ${NAMES[winner.id]} WINS!` : 'DRAW';
+      winnerText.innerText = winnerTextStr;
+      winner.classList.remove('hidden');
+      return true;
+    }
+    return false;
+  }
+
+  function updateRoster() {
+    roster.innerHTML = '';
+    PLAYERS.forEach((p, i) => {
+      const div = document.createElement('div');
+      div.className = 'flag';
+      div.style.opacity = p.alive ? 1 : 0.3;
+      div.innerHTML = `${p.alive ? p.shield ? '🛡️' : '' : '❌'} ${FLAGS[i]} ${NAMES[i]}`;
+      roster.appendChild(div);
+    });
+  }
+
+  function draw() {
+    ctx.fillStyle = '#000033';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    // Stars
+    ctx.fillStyle = '#fff';
+    stars.forEach(s => {
+      s.y += s.v;
+      if(s.y > canvas.height) s.y = 0;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.s, 0, Math.PI*2);
+      ctx.fill();
+    });
+
+    { const aliveN=PLAYERS.filter(p=>p.alive).length; ctx.font='bold '+Math.max(17,Math.min(30,canvas.width*0.052))+'px Arial'; ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.fillText("WHO'S THE LAST ONE STANDING?",cx,44); ctx.font='13px Arial'; ctx.fillStyle='#cfe8ff'; ctx.fillText('CONCEDE A GOAL? YOU\'RE OUT - '+aliveN+' LEFT - LEVEL '+level,cx,68); }
+    if(gameState === 'MENU') {
+      ctx.font = 'bold 40px Arial';
+      ctx.fillStyle = 'white';
+      ctx.textAlign = 'center';
+      ctx.fillText('WHO\'S THE LAST ONE STANDING?', cx, 80);
+      
+      ctx.font = '20px Arial';
+      ctx.fillStyle = '#ddd';
+      ctx.fillText('CONCEDE A GOAL? YOU\'RE OUT - 8 LEFT - LEVEL 1', cx, 120);
+      
+      ctx.font = 'bold 50px Arial';
+      ctx.fillText('🏆 WORLD CUP', cx, 180);
+      
+      menu.style.background = 'radial-gradient(circle, #1a3c00, #000)';
+      return;
+    }
+
+    // Arena
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI*2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    
+    ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2); ctx.clip();
+    for(let i=-6;i<6;i++){ ctx.fillStyle=i%2?'#0a7a2e':'#0d9438'; ctx.fillRect(cx+i*R/6,cy-R,R/6,R*2); }
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2);
+    
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+    
+    // Center Circle
+    ctx.beginPath();
+    ctx.arc(cx, cy, R*0.3, 0, Math.PI*2);
+    ctx.stroke();
+
+    // Goals
+    PLAYERS.forEach((p, i) => {
+      if(!p.alive) return;
+      const start = p.angle - p.paddleLen/2;
+      const end = p.angle + p.paddleLen/2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R*0.985, (Math.PI/2+i*Math.PI/4)-0.27, (Math.PI/2+i*Math.PI/4)+0.27);
+      ctx.strokeStyle = '#101418';
+      ctx.lineWidth = R*0.09;
+      ctx.stroke();
+      ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=1;
+      for(let k=-3;k<=3;k++){ const aa=(Math.PI/2+i*Math.PI/4)+k*0.07; ctx.beginPath(); ctx.moveTo(cx+Math.cos(aa)*R*0.94,cy+Math.sin(aa)*R*0.94); ctx.lineTo(cx+Math.cos(aa)*R*1.03,cy+Math.sin(aa)*R*1.03); ctx.stroke(); }
+      [0.965,1.0].forEach(rr=>{ ctx.beginPath(); ctx.arc(cx,cy,R*rr,(Math.PI/2+i*Math.PI/4)-0.27,(Math.PI/2+i*Math.PI/4)+0.27); ctx.stroke(); });
+      // Flag
+      const fx = cx + Math.cos(p.angle) * (R*0.86);
+      const fy = cy + Math.sin(p.angle) * (R*0.86);
+      ctx.font = '24px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(FLAGS[i], fx, fy);
+    });
+
+    // Powerups
+    powerups.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 10, 0, Math.PI*2);
+      ctx.fillStyle = p.type === 0 ? '#00ffff' : p.type === 1 ? '#ffff00' : '#ff00ff';
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+
+    // Ball
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, Math.max(8,R*0.04), 0, Math.PI*2); ctx.shadowColor='#fff'; ctx.shadowBlur=12;
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    
+    // Trail
+    ctx.beginPath();
+    ball.trail.forEach((t, i) => {
+      if(i===0) ctx.moveTo(t.x, t.y);
+      else ctx.lineTo(t.x, t.y);
+    });
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Players (Paddles)
+    PLAYERS.forEach((p, i) => {
+      if(!p.alive) return;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R*0.80, p.angle - p.paddleLen/2, p.angle + p.paddleLen/2);
+      ctx.strokeStyle = p.shield ? '#00e5ff' : (p.wide ? '#ffea00' : '#ffffff');
+      ctx.lineWidth = 3; ctx.lineCap='round';
+      ctx.stroke();
+    });
+
+    // HUD
+    const alive = PLAYERS.filter(p => p.alive).length;
+    hud.innerHTML = `LEVEL ${level} | ${alive} LEFT`;
+    
+    // Final Duel
+    if(alive === 2) {
+      ctx.font = 'bold 30px Arial';
+      ctx.fillStyle = 'gold';
+      ctx.textAlign = 'center';
+      ctx.fillText('FINAL DUEL', cx, cy - R - 40);
+    }
+  }
+
+  function loop(now) {
+    const dt = now - lastTime;
+    lastTime = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function showOnline(){ onlinePanel.classList.remove('hidden'); startHost(); }
+  function joinGame(){ const code=(joinCode.value||'').trim(); if(!code){hostCode.innerText='Enter a code first';return;} if(typeof Peer==='undefined'){hostCode.innerText='Online unavailable';return;} isHost=false; if(!peer) peer=new Peer(); const go=()=>{ conn=peer.connect(code); conn.on('open',()=>{menu.classList.add('hidden');onlinePanel.classList.add('hidden');startGame('online');}); conn.on('data',handleRemoteInput); }; if(peer.id) go(); else peer.on('open',go); }
+  function playAgain(){ winner.classList.add('hidden'); startGame(mode); }
+  window.startGame=startGame;window.showOnline=showOnline;window.joinGame=joinGame;window.playAgain=playAgain;window.showMenu=showMenu;window.__state=()=>({alive:PLAYERS.map(p=>p.alive),level:level,playing:gameState});
+  init();
+})();
+</script></body></html>
